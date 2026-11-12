@@ -363,7 +363,7 @@ def _build_legend(param, units):
 def _format_mars_keywords(model_name):
     """Return a compact MARS keyword string for the title (values only, pipe-separated)."""
     settings = get_model_retrieval_settings(model_name)
-    exclude = {'ensemble', 'number', 'grid'}
+    exclude = {'ensemble', 'number', 'grid', 'source', 'available_from', 'max_step', 'valid_times'}
     preferred_order = ['class', 'type', 'stream', 'expver', 'model', 'database']
 
     parts = []

@@ -94,6 +94,110 @@
                 "width": 1.5
             }
         },
+        "AIFS Single v3": {
+            "color": "#e8730c",
+            "marker": {
+                "symbol": "triangle-up",
+                "size": 12,
+                "line": {
+                    "color": "#e8730c",
+                    "width": 2
+                }
+            },
+            "line": null
+        },
+        "AIFS ENS v3 Control": {
+            "color": "#8e44ad",
+            "marker": {
+                "symbol": "triangle-down",
+                "size": 12,
+                "line": {
+                    "color": "#8e44ad",
+                    "width": 1.5
+                }
+            },
+            "line": null
+        },
+        "AIFS ENS v3": {
+            "color": "#8e44ad",
+            "box": {
+                "fillcolor": "rgba(142, 68, 173, 0.3)",
+                "marker_color": "#8e44ad",
+                "width": 0.35
+            },
+            "marker": {
+                "jitter": 0.3,
+                "pointpos": 0
+            }
+        },
+        "AIFS ENS v3 Mean": {
+            "color": "#8e44ad",
+            "marker": {
+                "symbol": "star",
+                "size": 10,
+                "color": "rgba(142, 68, 173, 0.7)",
+                "line": {
+                    "color": "#8e44ad",
+                    "width": 2
+                }
+            },
+            "line": {
+                "color": "#8e44ad",
+                "width": 1.5
+            }
+        },
+        "IFS Hybrid": {
+            "color": "#d62728",
+            "marker": {
+                "symbol": "diamond",
+                "size": 12,
+                "line": {
+                    "color": "#d62728",
+                    "width": 2
+                }
+            },
+            "line": null
+        },
+        "IFS ENS Hybrid": {
+            "color": "#d62728",
+            "box": {
+                "fillcolor": "rgba(214, 39, 40, 0.3)",
+                "marker_color": "#d62728",
+                "width": 0.35
+            },
+            "marker": {
+                "jitter": 0.3,
+                "pointpos": 0
+            }
+        },
+        "IFS ENS Hybrid Mean": {
+            "color": "#d62728",
+            "marker": {
+                "symbol": "star",
+                "size": 10,
+                "color": "rgba(214, 39, 40, 0.7)",
+                "line": {
+                    "color": "#d62728",
+                    "width": 2
+                }
+            },
+            "line": {
+                "color": "#d62728",
+                "width": 1.5
+            }
+        },
+        "Pilot DT CONVX": {
+            "color": "#8c564b",
+            "marker": {
+                "symbol": "square",
+                "size": 12,
+                "line": {
+                    "color": "#8c564b",
+                    "width": 2
+                }
+            },
+            "line": null
+        },
         "DE-ATOS": {
             "color": "#9467bd",
             "marker": {

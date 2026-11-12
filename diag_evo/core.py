@@ -14,6 +14,9 @@ import earthkit.data
 import json
 import os
 import re
+import shutil
+import subprocess
+import tempfile
 import traceback
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 
@@ -280,6 +283,9 @@ def sanitize_mars_request(request):
         req.pop('address', None)
 
     req.pop('ensemble', None)
+    # Internal keys for experiments read from FDB (see _retrieve_fdb).
+    for key in ('source', 'available_from', 'max_step', 'mars_timeout'):
+        req.pop(key, None)
     # 'valid_times' is only used internally to snap fc_date to a model's
     # allowed run times (see _retrieve_single_model_step). It is not a
     # real MARS keyword; leaving it in causes MARS/metkit to translate it
@@ -885,6 +891,16 @@ def _retrieve_single_model_step(model_name, param, var_settings, levtype, level,
         snapped_fc_date = fc_date
         snapped_step = step
 
+    # Experiments that only exist from a given date or to a given step.
+    available_from = model_ret.get('available_from')
+    if available_from and snapped_fc_date < datetime.fromisoformat(available_from):
+        print(f"Skipping {model_name} - only available from {available_from}")
+        return None
+    max_step = model_ret.get('max_step')
+    if max_step is not None and snapped_step > max_step:
+        print(f"Skipping {model_name} - not available for steps > {max_step}h")
+        return None
+
     model_file = os.path.join(grib_dir, _model_grib_filename(
         model_name, param, levtype, level, snapped_fc_date, snapped_step,
         acc_period=acc_period))
@@ -919,9 +935,16 @@ def _retrieve_single_model_step(model_name, param, var_settings, levtype, level,
             else:
                 request['expver'] = '1'
 
+        if model_ret.get('source') == 'fdb':
+            request = sanitize_mars_request(request)
+            print(f"[{model_name} FDB request] {request}")
+            return _retrieve_fdb(request, var_settings.get('is_accumulated', False))
+
+        # Experiments with old runs on tape may set a longer "mars_timeout" (s).
+        timeout = model_ret.get('mars_timeout', MARS_RETRIEVAL_TIMEOUT)
         request = sanitize_mars_request(request)
         print(f"[{model_name} request] {request}")
-        return _retrieve_with_timeout(MARS_RETRIEVAL_TIMEOUT, "mars", request)
+        return _retrieve_with_timeout(timeout, "mars", request)
 
     if is_derived(param):
         deriv = get_derivation_info(param)
@@ -956,6 +979,111 @@ def _retrieve_single_model_step(model_name, param, var_settings, levtype, level,
     # --- Extract scalar values for the DataFrame ---
     return _store_model_data(data, model_name, is_ensemble, point, area_sub,
                              nearest_gridinfo_dict, obs_geopoints=obs_geopoints)
+
+
+# ---------------------------------------------------------------------------
+# FDB retrieval (experiments not archived to MARS, e.g. AIFS v3 jcfi/jd4r/jd4s)
+# ---------------------------------------------------------------------------
+
+# Maximum seconds for one ``fdb read`` (the 50 jd4s members take ~10 s).
+FDB_RETRIEVAL_TIMEOUT = 600
+
+
+class _GribFileResult:
+    """Minimal stand-in for an earthkit source: a GRIB file to move into the cache."""
+
+    def __init__(self, path, tmpdir):
+        self.path = path
+        self.tmpdir = tmpdir
+
+    def to_target(self, kind, target):
+        if kind != 'file':
+            raise ValueError(f"Unsupported target kind '{kind}' for FDB results")
+        try:
+            shutil.move(self.path, target)
+        finally:
+            shutil.rmtree(self.tmpdir, ignore_errors=True)
+
+
+def _fdb_value(value):
+    """Format a request value the way MARS/FDB request files expect."""
+    if isinstance(value, (list, tuple)):
+        return '/'.join(str(v).lower() if str(v).upper() == 'TO' else str(v) for v in value)
+    return str(value)
+
+
+def _run_tool(cmd, timeout):
+    """Run a command-line tool, raising a readable error when it fails."""
+    result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"{' '.join(cmd)} failed (exit {result.returncode}): "
+            f"{(result.stderr or result.stdout).strip()[-500:]}")
+
+
+def _retrieve_fdb(request, accumulated, timeout=FDB_RETRIEVAL_TIMEOUT):
+    """Read an experiment from FDB with the ``fdb read`` command-line tool.
+
+    - FDB holds global fields only: ``area`` is applied afterwards with ``mir``,
+      which crops without changing the native (N320) grid, as MARS does.
+    - ``domain=g`` is always set (without it ``fdb read`` returns an empty file
+      and no error) and no ``target`` is written into the request.
+    - Accumulations are from the start of the forecast and FDB has no step-0
+      field for them, so a zero field at step 0 is added for windows starting
+      at the analysis time. The file then holds start and end step per member,
+      exactly like a MARS retrieval, and the usual de-accumulation applies.
+    - Fields are sorted by member and step, as MARS would return them.
+    """
+    req = dict(request)
+    area = req.pop('area', None)
+    req.pop('grid', None)
+    req.pop('target', None)
+    req['domain'] = 'g'
+
+    steps = str(req.get('step', '')).split('/')
+    add_zero_step = accumulated and len(steps) > 1 and steps[0] == '0'
+    if add_zero_step:
+        req['step'] = '/'.join(steps[1:])
+
+    tmpdir = tempfile.mkdtemp(prefix='diag_evo_fdb_')
+    try:
+        req_file = os.path.join(tmpdir, 'request.req')
+        with open(req_file, 'w') as f:
+            f.write('retrieve,\n' + ',\n'.join(
+                f"    {k}={_fdb_value(v)}" for k, v in req.items()) + '\n')
+
+        current = os.path.join(tmpdir, 'fdb.grib')
+        _run_tool(['fdb', 'read', req_file, current], timeout)
+        if not os.path.exists(current) or os.path.getsize(current) == 0:
+            raise RuntimeError(
+                f"fdb read returned no data for {req}. Check that this date and step "
+                f"exist (fdb list ...) for expver {req.get('expver')}.")
+
+        if area:
+            cropped = os.path.join(tmpdir, 'cropped.grib')
+            _run_tool(['mir', '--area=' + '/'.join(str(a) for a in area),
+                       current, cropped], timeout)
+            current = cropped
+
+        if add_zero_step:
+            zero = os.path.join(tmpdir, 'zero.grib')
+            _run_tool(['grib_set', '-d', '0', '-s', 'stepRange=0-0', current, zero], timeout)
+            combined = os.path.join(tmpdir, 'combined.grib')
+            with open(combined, 'wb') as out:
+                for part in (zero, current):
+                    with open(part, 'rb') as src:
+                        shutil.copyfileobj(src, out)
+            current = combined
+
+        order = 'endStep:i asc'
+        if str(req.get('type', '')).lower() in ('pf', 'cf'):
+            order = 'number:i asc,' + order
+        result = os.path.join(tmpdir, 'result.grib')
+        _run_tool(['grib_copy', '-B', order, current, result], timeout)
+        return _GribFileResult(result, tmpdir)
+    except Exception:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+        raise
 
 
 def _retrieve_de_lumi(request, var_settings, acc_period_value, step):
