@@ -119,6 +119,43 @@
             "max_step": 120,
             "mars_timeout": 1200
         },
+        "IFS Hybrid v2": {
+            "class": "rd",
+            "expver": "jcu6",
+            "stream": "oper",
+            "type": "fc",
+            "grid": "O1280",
+            "ensemble": false,
+            "valid_times": [0],
+            "available_from": "2026-06-01T00:00",
+            "max_step": 360,
+            "mars_timeout": 1200
+        },
+        "IFS ENS Hybrid v2 Control": {
+            "class": "rd",
+            "expver": "jdyi",
+            "stream": "enfo",
+            "type": "cf",
+            "grid": "O1280",
+            "ensemble": false,
+            "valid_times": [0],
+            "available_from": "2026-11-01T00:00",
+            "max_step": 360,
+            "mars_timeout": 1200
+        },
+        "IFS ENS Hybrid v2": {
+            "class": "rd",
+            "expver": "jdyi",
+            "stream": "enfo",
+            "type": "pf",
+            "number": [1, "TO", 50],
+            "grid": "O1280",
+            "ensemble": true,
+            "valid_times": [0],
+            "available_from": "2026-11-01T00:00",
+            "max_step": 360,
+            "mars_timeout": 1200
+        },
         "DE-ATOS": {
             "class": "rd",
             "expver": "iekm",

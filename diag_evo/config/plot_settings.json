@@ -198,6 +198,58 @@
             },
             "line": null
         },
+        "IFS Hybrid v2": {
+            "color": "#ff7f7f",
+            "marker": {
+                "symbol": "diamond",
+                "size": 12,
+                "line": {
+                    "color": "#8b0000",
+                    "width": 2
+                }
+            },
+            "line": null
+        },
+        "IFS ENS Hybrid v2 Control": {
+            "color": "#ff7f7f",
+            "marker": {
+                "symbol": "triangle-down",
+                "size": 12,
+                "line": {
+                    "color": "#8b0000",
+                    "width": 1.5
+                }
+            },
+            "line": null
+        },
+        "IFS ENS Hybrid v2": {
+            "color": "#ff7f7f",
+            "box": {
+                "fillcolor": "rgba(255, 127, 127, 0.3)",
+                "marker_color": "#ff7f7f",
+                "width": 0.35
+            },
+            "marker": {
+                "jitter": 0.3,
+                "pointpos": 0
+            }
+        },
+        "IFS ENS Hybrid v2 Mean": {
+            "color": "#ff7f7f",
+            "marker": {
+                "symbol": "star",
+                "size": 10,
+                "color": "rgba(255, 127, 127, 0.7)",
+                "line": {
+                    "color": "#8b0000",
+                    "width": 2
+                }
+            },
+            "line": {
+                "color": "#ff7f7f",
+                "width": 1.5
+            }
+        },
         "DE-ATOS": {
             "color": "#9467bd",
             "marker": {
